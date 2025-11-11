@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pos 5 — Misi Final: Kastil Petualangan Aritmatika</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+body {
+  background: url('images/kastil-final.jpg') center/cover no-repeat;
+  background-size: cover;
+  min-height: 100vh;
+  display: flex; justify-content: center; align-items: center;
+  color: #fff;
+}
+.container {
+  background: rgba(0,0,0,0.85);
+  padding: 30px 40px;
+  border-radius: 25px;
+  width: 95%;
+  max-width: 800px;
+  box-shadow: 0 0 40px #000;
+}
+h1 { text-align: center; margin-bottom: 25px; color: #FFD700; text-shadow: 1px 1px 5px #000; }
+.status { display: flex; justify-content: space-between; font-size: 18px; margin-bottom: 20px; }
+.question-card {
+  background: rgba(255,255,255,0.1); padding: 20px; border-radius: 15px; margin-bottom: 20px;
+  font-size: 17px; line-height: 1.5;
+}
+.question-card p { margin: 10px 0; }
+input[type="number"], input[type="text"] {
+  width: 100%; padding: 12px; border-radius: 12px; border: none; margin-bottom: 15px; font-size: 16px;
+}
+button {
+  background: #FFD700; color: #000; border: none; padding: 12px 25px;
+  border-radius: 12px; cursor: pointer; font-weight: 600;
+  transition: 0.3s;
+  margin-right: 10px;
+}
+button:hover { background: #FFC107; transform: scale(1.05); }
+.hint { background: #333; padding: 12px; border-radius: 12px; margin-top: 10px; display: none; opacity: 0; transition: opacity 0.5s; }
+.hint.show { display: block; opacity: 1; }
+.final-message { text-align: center; font-size: 18px; margin-top: 20px; color: #00FF00; }
+.castle-img { width: 100%; border-radius: 20px; margin-top: 20px; display: none; }
+.castle-img.show { display: block; }
+table { width:100%; border-collapse: collapse; margin-top: 20px; }
+th, td { border: 1px solid #fff; padding: 10px; text-align: center; }
+th { background: rgba(255,215,0,0.2); }
+.total { font-weight:bold; background: rgba(0,255,0,0.2); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🏰 Pos 5 — Misi Final ke Kastil</h1>
+  <div class="status" id="statusBar">
+    <div>Nyawa: <span id="lives">3</span></div>
+    <div>Skor: <span id="score">0</span></div>
+    <div>Hint tersisa: <span id="hintCount">3</span></div>
+  </div>
+
+  <div class="question-card" id="questionCard">
+    <div id="questionText"></div>
+    <input type="text" id="answerInput" placeholder="Masukkan jawaban...">
+    <div>
+      <button onclick="checkAnswer()">Jawab</button>
+      <button onclick="showHint()">Hint</button>
+    </div>
+    <div class="hint" id="hintText"></div>
+  </div>
+
+  <div class="final-message" id="finalMessage"></div>
+</div>
+
+<audio id="correctSound" src="sounds/correct.mp3"></audio>
+<audio id="wrongSound" src="sounds/wrong.mp3"></audio>
+
+<script>
+let currentQuestion = 0;
+let score = 0;
+let lives = 3;
+let hintCount = 3;
+
+// Skor Pos 1–4 (isi sesuai hasil tiap pos)
+let posScores = {
+  pos5: 0
+};
+
+// Semua soal Pos 5 dengan cerita tetap
+const questions = [
+  {story:"Seorang pedagang membeli 5 kaleng biskuit seharga Rp20.000/kaleng.\nNetto 450g, tara 50g.\nPedagang ingin untung 25% dan ada diskon 10%.",
+   question:"1️⃣ Berapa bruto satu kaleng biskuit?", answer:"500", hint:"Bruto = Netto + Tara = 450 + 50"},
+  {story: "Seorang pedagang membeli 5 kaleng biskuit seharga Rp20.000/kaleng.\nNetto 450g, tara 50g.\nPedagang ingin untung 25% dan ada diskon 10%.",
+   question:"2️⃣ Harga jual sebelum diskon agar pedagang untung 25%?", answer:"25000", hint:"Harga jual = Harga beli + 25% × harga beli"},
+  {story:"Seorang pedagang membeli 5 kaleng biskuit seharga Rp20.000/kaleng.\nNetto 450g, tara 50g.\nPedagang ingin untung 25% dan ada diskon 10%.",
+   question:"3️⃣ Harga jual setelah diskon 10%?", answer:"22500", hint:"Diskon 10% dari harga jual sebelum diskon"},
+  {story:"Seorang pedagang membeli 5 kaleng biskuit seharga Rp20.000/kaleng.\nNetto 450g, tara 50g.\nPedagang ingin untung 25% dan ada diskon 10%.",
+   question:"4️⃣ Total uang diterima jika semua kaleng terjual habis?", answer:"112500", hint:"Kalikan harga jual setelah diskon × 5 kaleng"},
+  {story:"Seorang pedagang membeli 5 kaleng biskuit seharga Rp20.000/kaleng.\nNetto 450g, tara 50g.\nPedagang ingin untung 25% dan ada diskon 10%.",
+   question:"5️⃣ Bonus: Jika berat bruto dikurangi 20g tapi harga jual tetap sama, apakah keuntungan berubah?", answer:"tidak", hint:"Harga jual & beli tidak tergantung pada berat kemasan"}
+];
+
+const questionText = document.getElementById("questionText");
+const hintText = document.getElementById("hintText");
+const answerInput = document.getElementById("answerInput");
+const finalMessage = document.getElementById("finalMessage");
+const castleImage = document.getElementById("castleImage");
+const hintDisplay = document.getElementById("hintCount");
+const questionCard = document.getElementById("questionCard");
+const statusBar = document.getElementById("statusBar");
+
+function updateStatus(){
+  document.getElementById("score").innerText = score;
+  document.getElementById("lives").innerText = lives;
+  hintDisplay.innerText = hintCount;
+}
+
+function showHint(){
+  if(hintCount>0){
+    hintText.innerText = questions[currentQuestion].hint;
+    hintText.classList.add("show");
+    hintCount--;
+    updateStatus();
+  } else { alert("⚠️ Tidak ada hint tersisa!"); }
+}
+
+function showFinalScores(){
+  // simpan skor Pos 5
+  posScores.pos5 = score;
+  let totalScore = posScores.pos1 + posScores.pos2 + posScores.pos3 + posScores.pos4 + posScores.pos5;
+
+  // sembunyikan soal & status
+  questionCard.style.display = 'none';
+  statusBar.style.display = 'none';
+
+  // tampilkan slide skor
+  finalMessage.innerHTML = `
+    🎉 Selamat! Kamu menaklukkan seluruh pos! <br><br>
+    <table>
+      <tr><th>Pos</th><th>Skor</th></tr>
+      <tr><td>Pos 1</td><td>${posScores.pos1}</td></tr>
+      <tr><td>Pos 2</td><td>${posScores.pos2}</td></tr>
+      <tr><td>Pos 3</td><td>${posScores.pos3}</td></tr>
+      <tr><td>Pos 4</td><td>${posScores.pos4}</td></tr>
+      <tr><td>Pos 5</td><td>${posScores.pos5}</td></tr>
+      <tr class="total"><td>Total</td><td>${totalScore}</td></tr>
+    </table>
+  `;
+  castleImage.classList.add("show");
+}
+
+function nextQuestion(){
+  currentQuestion++;
+  if(currentQuestion<questions.length){
+    questionText.innerHTML = "<p><strong>Cerita:</strong><br>" + questions[currentQuestion].story + "</p>" +
+                             "<p><strong>Soal "+(currentQuestion+1)+":</strong><br>" + questions[currentQuestion].question + "</p>";
+    hintText.classList.remove("show");
+    answerInput.value = '';
+    answerInput.focus();
+  } else { showFinalScores(); }
+}
+
+function checkAnswer(){
+  const userAnswer = answerInput.value.trim().toLowerCase();
+  const correctAnswer = questions[currentQuestion].answer.toString().toLowerCase();
+
+  if(userAnswer === correctAnswer){
+    score += 20;
+    document.getElementById("correctSound").play();
+    alert("✅ Benar! +20 poin");
+    nextQuestion();
+  } else {
+    lives -= 1;
+    score = Math.max(0, score-2);
+    document.getElementById("wrongSound").play();
+    alert("❌ Salah! -2 poin, gunakan Hint jika perlu");
+    if(lives<=0){
+      finalMessage.innerHTML = `💀 Nyawa habis! Skor Pos 5: ${score}`;
+      questionCard.style.display='none';
+      castleImage.classList.add("show");
+      statusBar.style.display='none';
+    } else { showHint(); }
+  }
+  updateStatus();
+}
+
+function init(){
+  questionText.innerHTML = "<p><strong>Cerita:</strong><br>" + questions[0].story + "</p>" +
+                           "<p><strong>Soal 1:</strong><br>" + questions[0].question + "</p>";
+  answerInput.focus();
+  updateStatus();
+}
+
+init();
+</script>
+</body>
+</html>
